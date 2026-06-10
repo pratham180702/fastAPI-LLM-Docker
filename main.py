@@ -8,10 +8,10 @@ app = FastAPI(title="FAST API RAG APPLICATION")
 def read_root():
     return {"message": "Hello World! The server booted up instantly."}
 
-@app.get("/trigger_rag", response_model=ReturnQuery)
-def trigger_rag(query: str)-> ReturnQuery:
-
+@app.post("/trigger_rag", response_model=ReturnQuery)
+def trigger_rag(payload: GetQuery) -> ReturnQuery:
     _logger.info("----------INSIDE TRIGGER RAG")
-    result = run_agent(query)
 
-    return result
+    result = run_agent(payload.query)
+
+    return ReturnQuery(response=result)

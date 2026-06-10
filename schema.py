@@ -5,4 +5,4 @@ class GetQuery(BaseModel):
     query : str
 
 class ReturnQuery(BaseModel):
-    query: str
+    response: str

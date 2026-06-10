@@ -6,9 +6,13 @@ from pinecone import Pinecone, ServerlessSpec
 from langchain_pinecone import PineconeVectorStore
 from langchain_core.documents import Document
 import time
+import os
 import logging
-_logger = logging.getLogger(__name__)
-
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s"
+)
+_logger = logging.getLogger("uvicorn.error")
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -33,7 +37,9 @@ def load_pdf(file_path: str):
     from langchain_community.document_loaders import PyPDFLoader
     if not file_path:
         return False
-    docs = PyPDFLoader(file_path=file_path)
+    loader = PyPDFLoader(file_path=file_path)
+
+    docs = loader.load()
 
     return docs
 
@@ -44,7 +50,12 @@ def split_docs_in_chunks(docs: Document) -> Document:
     if not docs:
         return False
     
-    chunks = RecursiveCharacterTextSplitter(docs)
+    text_splitter = RecursiveCharacterTextSplitter(
+        chunk_size=1000,
+        chunk_overlap=200
+    )
+
+    chunks = text_splitter.split_documents(docs)
 
     return chunks
 
@@ -84,7 +95,8 @@ def check_index_present_or_not() -> bool:
     return INDEX_NAME in existing_indexes
 
 def create_and_embed_index():
-    docs = split_docs_in_chunks(load_pdf(r'C:\Projects\llm-workspace\fastapi_tutorial.pdf'))
+    file_path = os.getenv("PDF_PATH")
+    docs = split_docs_in_chunks(load_pdf(file_path))
 
     embeddings = get_embedding_function()
 
@@ -108,14 +120,12 @@ def create_and_embed_index():
 
         _logger.info("INDEX CREATED!")
 
-        index = pc.Index(INDEX_NAME)
-
         _logger.info("Embedding the docs chunks and storing into the index")
 
         vector_store = PineconeVectorStore.from_documents(
             documents=docs,
             embedding=embeddings,
-            index_name=index
+            index_name=INDEX_NAME
         )
 
         _logger.info("CHUNKING AND EMBEDDING into the index done!")
@@ -156,18 +166,27 @@ def get_prompt_runnable() -> PromptTemplate:
 
 
 def get_llm() -> ChatGroq:
-    return ChatGroq(
-        model = 'llama-3.3-70b-versatile',
-        temperature=0.3
-    )
+    global llm
+
+    if llm is None:
+        llm = ChatGroq(
+            model='llama-3.3-70b-versatile',
+            temperature=0.3
+        )
+
+    return llm
 
 
 def format_docs(docs):
     """
     Formats a list of retrieved Document objects into a single readable string.
     """
-    return "\n\n".join(doc.page_content for doc in docs)
+    formatted_docs =  "\n\n".join(doc.page_content for doc in docs)
 
+    _logger.info("FORMATTED DOCS: ")
+    _logger.info(formatted_docs)
+
+    return formatted_docs
 
 def get_retriever():
     global retriever
@@ -178,6 +197,22 @@ def get_retriever():
     return retriever
 
 
+def get_chain():
+    global chain
+
+    if chain is None:
+        retriever = get_retriever()
+        prompt = get_prompt_runnable()
+        llm = get_llm()
+
+        chain = {
+            'context': retriever | RunnableLambda(format_docs),
+            'user_query': RunnablePassthrough()
+        } | prompt | llm | StrOutputParser()
+
+    return chain
+
+
 '''
 This is the main function which is running the whole rag pipeline
 it takes the user query and returns the output from the RAG Pipeline
@@ -186,16 +221,7 @@ def run_agent(query: str) -> str:
 
     _logger.info("Inside the run agent function")
     
-    retriever = get_retriever()
-
-    prompt = get_prompt_runnable()
-
-    llm = get_llm()
-
-    chain = {
-        'context': retriever | format_docs,
-        'user_query': RunnablePassthrough()
-    } | prompt | llm | StrOutputParser()
+    chain = get_chain()
 
     _logger.info("Chain is formed and ready to invoked")
 
