@@ -1,5 +1,7 @@
 from langchain_core.prompts import PromptTemplate
 from langchain_core.runnables import RunnablePassthrough, RunnableLambda
+from langchain_core.prompts import PromptTemplate
+from langchain_core.runnables import RunnablePassthrough, RunnableLambda
 from langchain_groq import ChatGroq
 from langchain_core.output_parsers import StrOutputParser
 from pinecone import Pinecone, ServerlessSpec
@@ -8,9 +10,66 @@ from langchain_core.documents import Document
 import time
 import os
 import logging
+from dotenv import load_dotenv
+
+load_dotenv()
+
+log_path = os.getenv("LOG_PATH", "/var/log/main.log")
+
+formatter = logging.Formatter(
+    "%(asctime)s | %(levelname)s | %(name)s | %(message)s"
+)
+
+file_handler = logging.FileHandler(log_path)
+file_handler.setLevel(logging.INFO)
+file_handler.setFormatter(formatter)
+
+stream_handler = logging.StreamHandler()
+stream_handler.setLevel(logging.INFO)
+stream_handler.setFormatter(formatter)
+
+_logger = logging.getLogger("rag_app")
+_logger.setLevel(logging.INFO)
+_logger.handlers.clear()
+_logger.addHandler(file_handler)
+_logger.addHandler(stream_handler)
+_logger.propagate = False
+
+for logger_name in ["uvicorn.error", "uvicorn.access"]:
+    logger = logging.getLogger(logger_name)
+    logger.setLevel(logging.INFO)
+    logger.handlers.clear()
+    logger.addHandler(file_handler)
+    logger.addHandler(stream_handler)
+    logger.propagate = False
+
+_logger.info("---------RAG LOGGER CONFIGURED----------")
+
+INDEX_NAME = "fast-api-pdf-master"
+
+pc = None
+retriever = None
+embeddings = None
+llm = None
+chain = None
+
+def get_pinecone_client():from langchain_groq import ChatGroq
+from langchain_core.output_parsers import StrOutputParser
+from pinecone import Pinecone, ServerlessSpec
+from langchain_pinecone import PineconeVectorStore
+from langchain_core.documents import Document
+import time
+import os
+import logging
+log_path = os.getenv("LOG_PATH", "/var/log/main.log")
+
 logging.basicConfig(
     level=logging.INFO,
-    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s"
+    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+    handlers=[
+        logging.FileHandler(log_path),
+        logging.StreamHandler()
+    ]
 )
 _logger = logging.getLogger("uvicorn.error")
 from dotenv import load_dotenv

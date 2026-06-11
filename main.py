@@ -4,6 +4,8 @@ from utils.rag import run_agent, _logger
 
 app = FastAPI(title="FAST API RAG APPLICATION")
 
+_logger.info("---------MAIN FILE IS GETTING LOADED----------")
+
 @app.get("/")
 def read_root():
     return {"message": "Hello World! The server booted up instantly."}

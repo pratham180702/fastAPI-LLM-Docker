@@ -2,6 +2,7 @@ version: "3.9"
 
 services:
   rag-app:
+    build: .
     image: fastapi-rag-app
     container_name: rag-app
 
@@ -13,5 +14,6 @@ services:
 
     volumes:
       - ./fastapi_tutorial.pdf:/app/fastapi_tutorial.pdf
+      - /var/log/main.log:/var/log/main.log
 
     restart: unless-stopped
